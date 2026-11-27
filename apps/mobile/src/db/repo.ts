@@ -24,6 +24,8 @@ export interface Settings {
   remindersEnabled: boolean;
   /** 0 = on the due day, 1 = the day before, and so on. */
   remindDaysBefore: number;
+  /** Ask for fingerprint, face or PIN before showing anything. */
+  appLock: boolean;
 }
 
 export interface Account {
@@ -85,6 +87,7 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings | null> 
     onboarded: number;
     reminders_enabled: number;
     remind_days_before: number;
+    app_lock: number;
   }>('SELECT * FROM settings WHERE id = 1');
   if (!r) return null;
   return {
@@ -97,6 +100,7 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings | null> 
     onboarded: r.onboarded === 1,
     remindersEnabled: r.reminders_enabled === 1,
     remindDaysBefore: r.remind_days_before,
+    appLock: r.app_lock === 1,
   };
 }
 
@@ -557,13 +561,20 @@ export async function updateSettings(
   patch: Partial<
     Pick<
       Settings,
-      'payday' | 'essentialsMinor' | 'bufferMinor' | 'timezone' | 'remindersEnabled' | 'remindDaysBefore'
+      | 'payday'
+      | 'essentialsMinor'
+      | 'bufferMinor'
+      | 'timezone'
+      | 'remindersEnabled'
+      | 'remindDaysBefore'
+      | 'appLock'
     >
   >,
 ): Promise<void> {
   const columns: Record<string, string> = {
     remindersEnabled: 'reminders_enabled',
     remindDaysBefore: 'remind_days_before',
+    appLock: 'app_lock',
     payday: 'payday',
     essentialsMinor: 'essentials_minor',
     bufferMinor: 'buffer_minor',

@@ -2,6 +2,8 @@ import { addDays, parseToMinor } from '@lifepocket/financial-engine';
 import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 
+import { appLockSupported, canUseAppLock, confirmIdentity } from '@/app-lock';
+import { encryptionState } from '@/db/encryption';
 import * as repo from '@/db/repo';
 import { DateField } from '@/date-field';
 import { dateError } from '@/format';
@@ -19,6 +21,27 @@ export default function SettingsScreen() {
   const { settings, today, mutate, money } = useLedger();
   const goBack = useGoBack();
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [lockMessage, setLockMessage] = useState<string | null>(null);
+  const encrypted = encryptionState() === 'encrypted';
+
+  async function setAppLock(on: boolean) {
+    setLockMessage(null);
+    try {
+      if (on && !(await canUseAppLock())) {
+        setLockMessage('Set a screen lock (PIN, fingerprint or face) in your phone settings first.');
+        return;
+      }
+      // Turning the lock on or off both need the person holding the phone to prove it is theirs.
+      const ok = await confirmIdentity(on ? 'Confirm to turn on app lock' : 'Confirm to turn off app lock');
+      if (!ok) {
+        setLockMessage('Not confirmed, so nothing was changed.');
+        return;
+      }
+      await mutate((db) => repo.updateSettings(db, { appLock: on }));
+    } catch {
+      setLockMessage('Could not check your identity on this phone.');
+    }
+  }
 
   async function setReminders(on: boolean) {
     setReminderMessage(null);
@@ -157,10 +180,41 @@ export default function SettingsScreen() {
         <Muted>Reminders work in the phone app only, not in a browser.</Muted>
       )}
 
+      <SectionTitle>App lock</SectionTitle>
+      {appLockSupported ? (
+        <>
+          <Chips
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'on', label: 'On' },
+            ]}
+            value={settings.appLock ? 'on' : 'off'}
+            onChange={(v) => void setAppLock(v === 'on')}
+          />
+          {lockMessage ? <Muted style={{ color: colors.warnInk }}>{lockMessage}</Muted> : null}
+          <Muted>
+            Asks for your fingerprint, face or phone PIN when you open LifePocket, and again after it has
+            been in the background for 30 seconds.
+          </Muted>
+        </>
+      ) : (
+        <Muted>App lock works in the phone app only, not in a browser.</Muted>
+      )}
+
       <SectionTitle>About this ledger</SectionTitle>
       <Card>
         <Row title="Currency" right={<Muted>{settings.currency} · fixed</Muted>} />
-        <Row title="Time zone" right={<Muted>{settings.timezone}</Muted>} last />
+        <Row title="Time zone" right={<Muted>{settings.timezone}</Muted>} />
+        <Row
+          title="Storage"
+          subtitle={
+            encrypted
+              ? 'Encrypted on this phone'
+              : 'Not encrypted in this build. Encryption needs the installed LifePocket app.'
+          }
+          subtitleWarn={!encrypted}
+          last
+        />
       </Card>
 
       <SectionTitle>Your data</SectionTitle>
