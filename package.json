@@ -1,0 +1,10 @@
+{
+  "name": "lifepocket",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "mobile": "pnpm --filter mobile start",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
