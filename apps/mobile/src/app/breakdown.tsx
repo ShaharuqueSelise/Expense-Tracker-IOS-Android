@@ -75,7 +75,11 @@ export default function BreakdownScreen() {
         />
         <Row
           title="Safety buffer"
-          subtitle="Kept aside, set by you"
+          subtitle={
+            b.bufferMinor > 0
+              ? 'Your cushion for surprises, left unplanned'
+              : 'No cushion set. Add one in Settings'
+          }
           right={<Amount>{money(-b.bufferMinor)}</Amount>}
           last
         />

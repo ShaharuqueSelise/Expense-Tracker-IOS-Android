@@ -144,6 +144,11 @@ export default function SettingsScreen() {
         onChangeText={setBuffer}
         keyboardType="decimal-pad"
         placeholder="0"
+        hint={
+          bufferMinor !== null && bufferMinor > 0
+            ? `A cushion for surprises. LifePocket plans your spending as if you had ${money(bufferMinor)} less, so an unexpected cost does not upset the rest of your month.`
+            : 'A cushion for surprises, such as a higher fare or a sudden gift. LifePocket plans your spending as if you did not have this money. Leave it at 0 if you do not want one.'
+        }
         error={submitted ? errors.buffer : null}
       />
       <Button label="Save" onPress={() => void save()} />
