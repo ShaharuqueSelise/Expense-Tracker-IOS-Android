@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { addDays, parseToMinor, todayIn } from '@lifepocket/financial-engine';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import * as repo from '@/db/repo';
@@ -52,9 +52,11 @@ function Welcome({ onStart }: { onStart: () => void }) {
     <SafeAreaView style={welcome.screen}>
       <StatusBar style="light" />
       <View style={welcome.brand}>
-        <View style={welcome.mark}>
-          <Ionicons name="wallet-outline" size={22} color={colors.primaryDark} />
-        </View>
+        <Image
+          source={require('@/assets/images/splash-icon.png')}
+          style={welcome.mark}
+          accessibilityIgnoresInvertColors
+        />
         <Text style={welcome.brandName}>LifePocket</Text>
       </View>
       <View style={welcome.middle}>
@@ -180,14 +182,7 @@ function Setup({ onBack }: { onBack: () => void }) {
 const welcome = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.primaryDark, paddingHorizontal: space.xxl, paddingVertical: space.xxl },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mark: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  mark: { width: 40, height: 40 },
   brandName: { color: colors.white, fontSize: 20, fontWeight: '700' },
   middle: { flex: 1, justifyContent: 'center', gap: space.xl },
   headline: { color: colors.white, fontSize: 38, lineHeight: 42, fontWeight: '700' },
