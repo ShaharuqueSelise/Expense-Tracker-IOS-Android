@@ -39,7 +39,8 @@ export async function ensureReminderPermission(): Promise<boolean> {
  * read on a locked screen by anyone holding the phone.
  */
 function reminderText(daysBefore: number, count: number): string {
-  const what = count === 1 ? 'A bill is' : `${count} bills are`;
+  // "Payment" covers bills and loan repayments alike without saying which.
+  const what = count === 1 ? 'A payment is' : `${count} payments are`;
   if (daysBefore === 0) return `${what} due today.`;
   if (daysBefore === 1) return `${what} due tomorrow.`;
   return `${what} due in ${daysBefore} days.`;

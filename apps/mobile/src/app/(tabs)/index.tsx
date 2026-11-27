@@ -21,7 +21,7 @@ import {
 export default function TodayScreen() {
   const ledger = useLedger();
   const router = useRouter();
-  const { today, obligations, transactions, categories, accounts, goals, money } = ledger;
+  const { today, obligations, transactions, allCategories, allAccounts, goals, money } = ledger;
 
   const attention = obligations
     .filter((o) => o.status === 'open')
@@ -108,11 +108,11 @@ export default function TodayScreen() {
               const title =
                 t.note ??
                 (t.kind === 'transfer'
-                  ? `To ${nameOf(accounts, t.toAccountId) ?? 'account'}`
-                  : (nameOf(categories, t.categoryId) ?? t.kind));
+                  ? `To ${nameOf(allAccounts, t.toAccountId) ?? 'account'}`
+                  : (nameOf(allCategories, t.categoryId) ?? t.kind));
               const detail = [
-                t.kind === 'transfer' ? 'Transfer' : nameOf(categories, t.categoryId),
-                nameOf(accounts, t.accountId),
+                t.kind === 'transfer' ? 'Transfer' : nameOf(allCategories, t.categoryId),
+                nameOf(allAccounts, t.accountId),
                 relativeDate(t.occurredOn, today),
               ]
                 .filter(Boolean)

@@ -19,7 +19,7 @@ function monthRange(month: string): [string, string] {
 }
 
 export default function InsightsScreen() {
-  const { transactions, categories, accounts, settings, today, money } = useLedger();
+  const { transactions, allCategories, allAccounts, settings, today, money } = useLedger();
   const router = useRouter();
   const [month, setMonth] = useState(monthOf(today));
   const [exporting, setExporting] = useState(false);
@@ -37,8 +37,8 @@ export default function InsightsScreen() {
       const [from, to] = monthRange(month);
       const { csv, count } = buildCsv({
         transactions,
-        accounts,
-        categories,
+        accounts: allAccounts,
+        categories: allCategories,
         currency: settings.currency,
         from,
         to,
@@ -74,7 +74,7 @@ export default function InsightsScreen() {
     .map(([id, amount]) => ({
       id,
       amount,
-      name: categories.find((c) => c.id === id)?.name ?? 'Uncategorised',
+      name: allCategories.find((c) => c.id === id)?.name ?? 'Uncategorised',
     }))
     .sort((a, b) => b.amount - a.amount);
   const max = rows[0]?.amount ?? 0;

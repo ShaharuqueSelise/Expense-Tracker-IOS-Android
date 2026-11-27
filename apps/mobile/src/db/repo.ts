@@ -32,7 +32,10 @@ export interface Account {
   id: string;
   name: string;
   type: AccountType;
+  /** Counted as cash for Safe to Spend. */
   eligible: boolean;
+  /** Hidden from pickers and lists; kept so old entries still show its name. */
+  archived: boolean;
 }
 
 export interface Category {
@@ -40,6 +43,7 @@ export interface Category {
   name: string;
   direction: 'expense' | 'income';
   essential: boolean;
+  archived: boolean;
 }
 
 export interface Obligation {
@@ -104,11 +108,26 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings | null> 
   };
 }
 
+/**
+ * Every account, archived ones included. History still needs the name of an
+ * account or category after it is archived, so callers filter on `archived`
+ * for pickers and lists rather than losing the rows here.
+ */
 export async function listAccounts(db: SQLiteDatabase): Promise<Account[]> {
-  const rows = await db.getAllAsync<{ id: string; name: string; type: AccountType; eligible: number }>(
-    'SELECT id, name, type, eligible FROM accounts WHERE archived_at IS NULL ORDER BY created_at',
-  );
-  return rows.map((r) => ({ ...r, eligible: r.eligible === 1 }));
+  const rows = await db.getAllAsync<{
+    id: string;
+    name: string;
+    type: AccountType;
+    eligible: number;
+    archived_at: string | null;
+  }>('SELECT id, name, type, eligible, archived_at FROM accounts ORDER BY created_at');
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    type: r.type,
+    eligible: r.eligible === 1,
+    archived: r.archived_at !== null,
+  }));
 }
 
 export async function listCategories(db: SQLiteDatabase): Promise<Category[]> {
@@ -117,8 +136,15 @@ export async function listCategories(db: SQLiteDatabase): Promise<Category[]> {
     name: string;
     direction: 'expense' | 'income';
     essential: number;
-  }>('SELECT id, name, direction, essential FROM categories WHERE archived_at IS NULL ORDER BY sort');
-  return rows.map((r) => ({ ...r, essential: r.essential === 1 }));
+    archived_at: string | null;
+  }>('SELECT id, name, direction, essential, archived_at FROM categories ORDER BY sort, name');
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    direction: r.direction,
+    essential: r.essential === 1,
+    archived: r.archived_at !== null,
+  }));
 }
 
 export async function listTransactions(db: SQLiteDatabase): Promise<LedgerTransaction[]> {

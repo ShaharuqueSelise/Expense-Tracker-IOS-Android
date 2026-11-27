@@ -1,5 +1,6 @@
 import { monthOf } from '@lifepocket/financial-engine';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 
 import * as repo from '@/db/repo';
@@ -10,6 +11,8 @@ import {
   Amount,
   Button,
   Card,
+  Chips,
+  Field,
   Muted,
   ProgressBar,
   Row,
@@ -36,11 +39,33 @@ const KIND_LABEL: Record<string, string> = {
   repayment_out: 'Repayment made',
 };
 
+type Filter = 'all' | 'expense' | 'income' | 'transfer' | 'loans';
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'expense', label: 'Expenses' },
+  { value: 'income', label: 'Income' },
+  { value: 'transfer', label: 'Transfers' },
+  { value: 'loans', label: 'Loans' },
+];
+
+const FILTER_KINDS: Record<Filter, repo.LedgerTransaction['kind'][]> = {
+  all: ['income', 'expense', 'transfer', 'opening', 'lend', 'borrow', 'repayment_in', 'repayment_out'],
+  expense: ['expense'],
+  income: ['income'],
+  transfer: ['transfer'],
+  loans: ['lend', 'borrow', 'repayment_in', 'repayment_out'],
+};
+
+/** Entries shown at a time; "Show more" adds another page. */
+const PAGE = 30;
+
 export default function WalletScreen() {
   const {
     accounts,
+    allAccounts,
+    allCategories,
     transactions,
-    categories,
     budgets,
     goals,
     reserveShortfallMinor,
@@ -52,6 +77,34 @@ export default function WalletScreen() {
   const total = accounts.reduce((sum, a) => sum + a.balanceMinor, 0);
   const nameOf = (list: { id: string; name: string }[], id?: string | null) =>
     list.find((x) => x.id === id)?.name;
+
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [limit, setLimit] = useState(PAGE);
+
+  /** Title and detail line of an entry. Archived accounts and categories still show their names. */
+  function describe(t: repo.LedgerTransaction): { title: string; detail: string } {
+    const from = nameOf(allAccounts, t.accountId) ?? 'Account';
+    return {
+      title:
+        t.debtId && t.note ? `${KIND_LABEL[t.kind]}: ${t.note}` : (t.note ?? KIND_LABEL[t.kind] ?? t.kind),
+      detail:
+        t.kind === 'transfer'
+          ? `${from} to ${nameOf(allAccounts, t.toAccountId) ?? 'account'}`
+          : [nameOf(allCategories, t.categoryId), from].filter(Boolean).join(' · '),
+    };
+  }
+
+  const needle = query.trim().toLowerCase();
+  const matching = transactions.filter((t) => {
+    if (!FILTER_KINDS[filter].includes(t.kind)) return false;
+    if (!needle) return true;
+    const { title, detail } = describe(t);
+    // Amounts match with or without separators: "1500" finds ৳1,500.
+    const amount = money(t.amountMinor).replace(/[^\d.]/g, '');
+    return `${title} ${detail} ${amount}`.toLowerCase().includes(needle.replace(/,/g, ''));
+  });
+  const shown = matching.slice(0, limit);
 
   function confirmDelete(tx: repo.LedgerTransaction) {
     const message = tx.obligationId
@@ -88,8 +141,9 @@ export default function WalletScreen() {
             <Row
               key={a.id}
               title={a.name}
-              subtitle={TYPE_LABEL[a.type]}
+              subtitle={a.eligible ? TYPE_LABEL[a.type] : `${TYPE_LABEL[a.type]} · Not in Safe to Spend`}
               right={<Amount>{money(a.balanceMinor)}</Amount>}
+              onPress={() => router.push({ pathname: '/account', params: { id: a.id } })}
               last={i === accounts.length - 1}
             />
           ))}
@@ -172,27 +226,46 @@ export default function WalletScreen() {
 
       <View style={{ gap: space.sm }}>
         <SectionTitle>History</SectionTitle>
+        {transactions.length > 0 ? (
+          <>
+            <Field
+              label="Search"
+              value={query}
+              onChangeText={(text) => {
+                setQuery(text);
+                setLimit(PAGE);
+              }}
+              placeholder="Note, category, account or amount"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Chips
+              options={FILTERS}
+              value={filter}
+              onChange={(value) => {
+                setFilter(value);
+                setLimit(PAGE);
+              }}
+            />
+          </>
+        ) : null}
         {transactions.length === 0 ? (
           <Card style={{ padding: space.lg }}>
             <Muted>Nothing recorded yet. Tap + to add income, an expense or a transfer.</Muted>
           </Card>
+        ) : shown.length === 0 ? (
+          <Card style={{ padding: space.lg }}>
+            <Muted>No entries match. Try a different word or filter.</Muted>
+          </Card>
         ) : (
           <Card>
-            {transactions.map((t, i) => {
+            {shown.map((t, i) => {
               const negative = t.kind === 'expense' || t.kind === 'lend' || t.kind === 'repayment_out';
-              const from = nameOf(accounts, t.accountId) ?? 'Account';
-              const detail =
-                t.kind === 'transfer'
-                  ? `${from} to ${nameOf(accounts, t.toAccountId) ?? 'account'}`
-                  : [nameOf(categories, t.categoryId), from].filter(Boolean).join(' · ');
+              const { title, detail } = describe(t);
               return (
                 <Row
                   key={t.id}
-                  title={
-                    t.debtId && t.note
-                      ? `${KIND_LABEL[t.kind]}: ${t.note}`
-                      : (t.note ?? KIND_LABEL[t.kind] ?? t.kind)
-                  }
+                  title={title}
                   subtitle={`${detail} · ${relativeDate(t.occurredOn, today)}`}
                   right={
                     <Amount>
@@ -212,13 +285,21 @@ export default function WalletScreen() {
                           ? () => router.push({ pathname: '/quick-add', params: { id: t.id } })
                           : () => confirmDelete(t)
                   }
-                  last={i === transactions.length - 1}
+                  last={i === shown.length - 1}
                 />
               );
             })}
           </Card>
         )}
-        {transactions.length > 0 ? <Muted>Tap an entry to change or delete it.</Muted> : null}
+        {matching.length > shown.length ? (
+          <Button
+            label={`Show more (${matching.length - shown.length} older)`}
+            variant="secondary"
+            small
+            onPress={() => setLimit((n) => n + PAGE)}
+          />
+        ) : null}
+        {shown.length > 0 ? <Muted>Tap an entry to change or delete it.</Muted> : null}
       </View>
     </Screen>
   );

@@ -1,4 +1,5 @@
 import { addDays, parseToMinor } from '@lifepocket/financial-engine';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 
@@ -20,6 +21,7 @@ function toInput(minor: number | null, format: (n: number) => string): string {
 export default function SettingsScreen() {
   const { settings, today, mutate, money } = useLedger();
   const goBack = useGoBack();
+  const router = useRouter();
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
   const [lockMessage, setLockMessage] = useState<string | null>(null);
   const encrypted = encryptionState() === 'encrypted';
@@ -179,6 +181,16 @@ export default function SettingsScreen() {
       ) : (
         <Muted>Reminders work in the phone app only, not in a browser.</Muted>
       )}
+
+      <SectionTitle>Categories</SectionTitle>
+      <Card>
+        <Row
+          title="Manage categories"
+          subtitle="Add, rename or archive the categories you pick from"
+          onPress={() => router.push('/categories')}
+          last
+        />
+      </Card>
 
       <SectionTitle>App lock</SectionTitle>
       {appLockSupported ? (

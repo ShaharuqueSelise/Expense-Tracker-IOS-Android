@@ -1,5 +1,5 @@
 import { parseToMinor } from '@lifepocket/financial-engine';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -13,6 +13,7 @@ export default function PayBillScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { obligations, accounts, categories, settings, today, mutate, money } = useLedger();
   const goBack = useGoBack();
+  const router = useRouter();
   const bill = obligations.find((o) => o.id === id);
 
   const [amount, setAmount] = useState(() =>
@@ -106,7 +107,17 @@ export default function PayBillScreen() {
           ) : null}
         </>
       }>
-      <BackHeader title="Mark bill paid" />
+      <BackHeader
+        title="Mark bill paid"
+        right={
+          <Button
+            label="Edit"
+            variant="ghost"
+            small
+            onPress={() => router.push({ pathname: '/bill-edit', params: { id: bill.id } })}
+          />
+        }
+      />
 
       <Card style={{ padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <View style={{ flex: 1, gap: 4 }}>

@@ -41,7 +41,11 @@ export interface Ledger {
   /** Last day the money must cover: the day before payday. */
   horizon: LocalDate | null;
   accounts: AccountWithBalance[];
+  /** Active categories, for pickers. */
   categories: repo.Category[];
+  /** Including archived ones; use these to show the name on an old entry. */
+  allAccounts: AccountWithBalance[];
+  allCategories: repo.Category[];
   transactions: repo.LedgerTransaction[];
   obligations: repo.Obligation[];
   /** Monthly limits with this month's usage, largest share used first. */
@@ -98,7 +102,7 @@ async function load(db: SQLiteDatabase): Promise<Ledger | null> {
   await repo.materializeSeries(db, horizon !== null && horizon > lookahead ? horizon : lookahead);
 
   const [debtRows, debtItems] = await Promise.all([debtsRepo.listDebts(db), debtsRepo.listDebtItems(db)]);
-  const [accounts, categories, transactions, obligations, budgetRows, goals] = await Promise.all([
+  const [accountRows, allCategories, transactions, obligations, budgetRows, goals] = await Promise.all([
     repo.listAccounts(db),
     repo.listCategories(db),
     repo.listTransactions(db),
@@ -107,13 +111,17 @@ async function load(db: SQLiteDatabase): Promise<Ledger | null> {
     repo.listGoals(db),
   ]);
   const balances = computeBalances(transactions);
-  const withBalances = accounts.map((a) => ({ ...a, balanceMinor: balances.get(a.id) ?? 0 }));
+  const allAccounts = accountRows.map((a) => ({ ...a, balanceMinor: balances.get(a.id) ?? 0 }));
+  // Archived accounts and categories stay available for naming old entries,
+  // but everything a user picks from or totals up uses the active ones.
+  const withBalances = allAccounts.filter((a) => !a.archived);
+  const categories = allCategories.filter((c) => !c.archived);
   const month = monthOf(today);
   const budgets = budgetRows
     .map((b) => ({
       ...b,
       ...budgetStatus(b.limitMinor, budgetUsage(transactions, b.categoryId, month)),
-      categoryName: categories.find((c) => c.id === b.categoryId)?.name ?? 'Category',
+      categoryName: allCategories.find((c) => c.id === b.categoryId)?.name ?? 'Category',
     }))
     .sort((a, b) => b.usedMinor / b.limitMinor - a.usedMinor / a.limitMinor);
   const eligibleCashMinor = withBalances
@@ -175,6 +183,8 @@ async function load(db: SQLiteDatabase): Promise<Ledger | null> {
     horizon,
     accounts: withBalances,
     categories,
+    allAccounts,
+    allCategories,
     transactions,
     obligations,
     budgets,
@@ -214,7 +224,13 @@ export function LedgerProvider({ children }: PropsWithChildren) {
       enabled: ledger.settings.remindersEnabled,
       daysBefore: ledger.settings.remindDaysBefore,
       today: ledger.today,
-      bills: ledger.obligations.map((o) => ({ dueOn: o.dueOn, open: o.status === 'open' })),
+      bills: [
+        ...ledger.obligations.map((o) => ({ dueOn: o.dueOn, open: o.status === 'open' })),
+        // A repayment date, either way round, reminds like a bill does.
+        ...ledger.debts
+          .filter((d) => d.dueOn !== null)
+          .map((d) => ({ dueOn: d.dueOn as string, open: d.outstandingMinor > 0 })),
+      ],
     }).catch((error: unknown) => {
       console.warn('Could not update reminders', error instanceof Error ? error.message : error);
     });
