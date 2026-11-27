@@ -1,12 +1,12 @@
 import { minorToDecimal, parseToMinor } from '@lifepocket/financial-engine';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Text, TextInput, View } from 'react-native';
 
 import { DateField } from '@/date-field';
 import * as repo from '@/db/repo';
 import { useLedger } from '@/state/ledger';
-import { colors, space } from '@/theme';
+import { colors, space, themedStyles } from '@/theme';
 import { BackHeader, Button, Card, Chips, Field, Muted, Screen, useGoBack } from '@/ui';
 
 type Kind = 'expense' | 'income' | 'transfer';
@@ -207,7 +207,7 @@ export default function QuickAddScreen() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themedStyles(() => ({
   amountBox: { alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
   amountInput: {
     fontSize: 48,
@@ -219,4 +219,4 @@ const local = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   failure: { fontSize: 13, fontWeight: '600', color: colors.warnInk },
-});
+}));

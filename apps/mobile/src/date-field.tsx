@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type LocalDate, addMonths, isLocalDate, monthOf } from '@lifepocket/financial-engine';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 
 import { longDate, monthLabel } from '@/format';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, themedStyles } from '@/theme';
 import { Button, Muted, styles as ui } from '@/ui';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -166,7 +166,7 @@ export function DateField({
   );
 }
 
-const local = StyleSheet.create({
+const local = themedStyles(() => ({
   trigger: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   triggerText: { fontSize: 16, color: colors.ink },
   backdrop: {
@@ -207,8 +207,8 @@ const local = StyleSheet.create({
   },
   cell: { width: `${100 / 7}%`, height: 44, alignItems: 'center', justifyContent: 'center' },
   day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  dayToday: { borderWidth: 1.5, borderColor: colors.primary },
+  dayToday: { borderWidth: 1.5, borderColor: colors.link },
   daySelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   dayText: { fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: space.sm },
-});
+}));

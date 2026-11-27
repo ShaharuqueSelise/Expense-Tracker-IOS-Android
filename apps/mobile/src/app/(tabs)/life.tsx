@@ -82,7 +82,7 @@ export default function LifeScreen() {
           backgroundColor: colors.primaryTint,
         }}>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primaryDark }}>Borrow and lend</Text>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.onTint }}>Borrow and lend</Text>
           <Text style={{ fontSize: 13, color: colors.tintInk }}>
             {owedToYouMinor === 0 && youOweMinor === 0 && itemsOut === 0
               ? 'Track money and items on loan'
@@ -95,7 +95,7 @@ export default function LifeScreen() {
                   .join(' · ')}
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.primaryDark} />
+        <Ionicons name="chevron-forward" size={20} color={colors.onTint} />
       </Pressable>
 
       {done.length > 0 ? (

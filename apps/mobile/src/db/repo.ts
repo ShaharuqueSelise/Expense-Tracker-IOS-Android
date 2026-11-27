@@ -26,6 +26,8 @@ export interface Settings {
   remindDaysBefore: number;
   /** Ask for fingerprint, face or PIN before showing anything. */
   appLock: boolean;
+  /** Appearance: dark by default, 'light' is the Day mode. */
+  theme: 'dark' | 'light';
 }
 
 export interface Account {
@@ -92,6 +94,7 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings | null> 
     reminders_enabled: number;
     remind_days_before: number;
     app_lock: number;
+    theme: 'dark' | 'light';
   }>('SELECT * FROM settings WHERE id = 1');
   if (!r) return null;
   return {
@@ -105,6 +108,7 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings | null> 
     remindersEnabled: r.reminders_enabled === 1,
     remindDaysBefore: r.remind_days_before,
     appLock: r.app_lock === 1,
+    theme: r.theme === 'light' ? 'light' : 'dark',
   };
 }
 
@@ -594,6 +598,7 @@ export async function updateSettings(
       | 'remindersEnabled'
       | 'remindDaysBefore'
       | 'appLock'
+      | 'theme'
     >
   >,
 ): Promise<void> {
@@ -601,6 +606,7 @@ export async function updateSettings(
     remindersEnabled: 'reminders_enabled',
     remindDaysBefore: 'remind_days_before',
     appLock: 'app_lock',
+    theme: 'theme',
     payday: 'payday',
     essentialsMinor: 'essentials_minor',
     bufferMinor: 'buffer_minor',
@@ -640,6 +646,8 @@ export interface SavingsGoal {
   targetMinor: number;
   reservedMinor: number;
   targetDate: LocalDate | null;
+  /** The day the goal was created; the savings plan measures progress from here. */
+  startedOn: LocalDate;
 }
 
 export async function listBudgets(db: SQLiteDatabase): Promise<Budget[]> {
@@ -680,8 +688,9 @@ export async function listGoals(db: SQLiteDatabase): Promise<SavingsGoal[]> {
     target_minor: number;
     reserved_minor: number;
     target_date: string | null;
+    created_at: string;
   }>(
-    'SELECT id, name, target_minor, reserved_minor, target_date FROM savings_goals WHERE deleted_at IS NULL ORDER BY created_at',
+    'SELECT id, name, target_minor, reserved_minor, target_date, created_at FROM savings_goals WHERE deleted_at IS NULL ORDER BY created_at',
   );
   return rows.map((r) => ({
     id: r.id,
@@ -689,6 +698,8 @@ export async function listGoals(db: SQLiteDatabase): Promise<SavingsGoal[]> {
     targetMinor: r.target_minor,
     reservedMinor: r.reserved_minor,
     targetDate: r.target_date,
+    // The timestamp is UTC; its date part is close enough for a plan counted in months.
+    startedOn: r.created_at.slice(0, 10),
   }));
 }
 

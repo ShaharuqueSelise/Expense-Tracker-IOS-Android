@@ -11,7 +11,7 @@ import { forgetDatabaseKey } from '@/db/encryption';
 import { DATABASE_NAME, migrate } from '@/db/schema';
 import { Onboarding } from '@/onboarding';
 import { LedgerProvider, useLedgerContext } from '@/state/ledger';
-import { colors, space } from '@/theme';
+import { DEFAULT_THEME, colors, setActiveTheme, space } from '@/theme';
 import { Button } from '@/ui';
 
 SplashScreen.preventAutoHideAsync();
@@ -47,7 +47,6 @@ export default function RootLayout() {
           setFailure(error);
         }}>
         <LedgerProvider>
-          <StatusBar style="dark" />
           <Gate />
         </LedgerProvider>
       </SQLiteProvider>
@@ -127,14 +126,24 @@ function Gate() {
       </View>
     );
   }
-  if (ledger === null) return <Onboarding />;
+  // Colours are read while rendering, so the appearance is set before any
+  // screen below renders. Before setup there are no settings yet: use the default.
+  const theme = ledger?.settings.theme ?? DEFAULT_THEME;
+  setActiveTheme(theme);
 
+  if (ledger === null) return <Onboarding key={theme} />;
+
+  // The key remounts every screen when the appearance changes, so nothing
+  // keeps a colour from the previous one.
   return (
-    <AppLock enabled={ledger.settings.appLock}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="quick-add" options={{ presentation: 'modal' }} />
-      </Stack>
-    </AppLock>
+    <View key={theme} style={{ flex: 1, backgroundColor: colors.ground }}>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <AppLock enabled={ledger.settings.appLock}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="quick-add" options={{ presentation: 'modal' }} />
+        </Stack>
+      </AppLock>
+    </View>
   );
 }

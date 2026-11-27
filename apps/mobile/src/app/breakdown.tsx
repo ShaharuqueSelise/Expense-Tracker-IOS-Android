@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { shortDate } from '@/format';
 import { useLedger } from '@/state/ledger';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, themedStyles } from '@/theme';
 import { Amount, BackHeader, Button, Card, Muted, Note, Row, Screen } from '@/ui';
 
 export default function BreakdownScreen() {
@@ -111,10 +111,10 @@ export default function BreakdownScreen() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themedStyles(() => ({
   result: { backgroundColor: colors.primaryDark, borderRadius: radius.lg, padding: space.lg, gap: space.md },
   line: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   total: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.primaryLine },
   text: { color: colors.white, fontSize: 15 },
   value: { color: colors.white, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
-});
+}));

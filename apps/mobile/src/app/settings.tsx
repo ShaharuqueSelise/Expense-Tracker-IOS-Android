@@ -111,7 +111,7 @@ export default function SettingsScreen() {
 
       <View
         style={{ backgroundColor: colors.primaryTint, borderRadius: radius.lg, padding: space.lg, gap: 4 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.primaryDark }}>Guest mode</Text>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.onTint }}>Guest mode</Text>
         <Text style={{ fontSize: 13, lineHeight: 19, color: colors.tintInk }}>
           Your data is only on this phone. If you lose the phone or remove the app, it is gone. Cloud
           backup is not available yet.
@@ -186,6 +186,16 @@ export default function SettingsScreen() {
       ) : (
         <Muted>Reminders work in the phone app only, not in a browser.</Muted>
       )}
+
+      <SectionTitle>Appearance</SectionTitle>
+      <Chips
+        options={[
+          { value: 'dark', label: 'Dark' },
+          { value: 'light', label: 'Day' },
+        ]}
+        value={settings.theme}
+        onChange={(v) => void mutate((db) => repo.updateSettings(db, { theme: v }))}
+      />
 
       <SectionTitle>Categories</SectionTitle>
       <Card>

@@ -1,12 +1,12 @@
 import { type Recurrence, parseToMinor, simulate } from '@lifepocket/financial-engine';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { DateField } from '@/date-field';
 import { dateError, shortDate } from '@/format';
 import { useLedger } from '@/state/ledger';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, themedStyles } from '@/theme';
 import { Amount, BackHeader, Button, Card, Chips, Field, Muted, Note, Screen } from '@/ui';
 
 const REPEATS: { value: Recurrence; label: string }[] = [
@@ -118,10 +118,10 @@ export default function SimulatorScreen() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themedStyles(() => ({
   verdict: { backgroundColor: colors.primaryTint, borderRadius: radius.lg, padding: space.lg },
   verdictWarn: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.warn },
-  verdictText: { fontSize: 16, fontWeight: '700', color: colors.primaryDark, lineHeight: 22 },
+  verdictText: { fontSize: 16, fontWeight: '700', color: colors.onTint, lineHeight: 22 },
   row: {
     minHeight: 52,
     paddingHorizontal: space.lg,
@@ -136,4 +136,4 @@ const local = StyleSheet.create({
   cell: { flex: 1, textAlign: 'right', fontSize: 12, fontWeight: '700', color: colors.muted },
   name: { fontSize: 14, fontWeight: '600', color: colors.ink },
   num: { flex: 1, textAlign: 'right' },
-});
+}));

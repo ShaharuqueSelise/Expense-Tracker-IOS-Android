@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { unlockDatabase } from './encryption';
 
 export const DATABASE_NAME = 'lifepocket.db';
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 /**
  * Runs once before any screen renders. Schema changes and the version bump
@@ -27,6 +27,7 @@ export async function migrate(db: SQLiteDatabase): Promise<void> {
     if (current < 3) await db.execAsync(V3);
     if (current < 4) await db.execAsync(V4);
     if (current < 5) await db.execAsync(V5);
+    if (current < 6) await db.execAsync(V6);
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
 }
@@ -219,4 +220,9 @@ CREATE TABLE debt_items (
 /** App lock preference. The lock itself is the phone's own fingerprint, face or PIN check. */
 const V5 = `
 ALTER TABLE settings ADD COLUMN app_lock INTEGER NOT NULL DEFAULT 0;
+`;
+
+/** Appearance: dark by default, with a light "Day" option. */
+const V6 = `
+ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'dark' CHECK (theme IN ('dark', 'light'));
 `;

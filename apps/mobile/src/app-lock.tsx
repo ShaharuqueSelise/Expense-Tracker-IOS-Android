@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, themedStyles } from '@/theme';
 
 /** App lock exists on phones; the web build uses app-lock.web.tsx. */
 export const appLockSupported = true;
@@ -104,7 +104,7 @@ export function AppLock({ enabled, children }: PropsWithChildren<{ enabled: bool
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   fill: { flex: 1 },
   cover: {
     position: 'absolute',
@@ -137,4 +137,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xxl,
   },
   buttonLabel: { color: colors.primaryDark, fontSize: 16, fontWeight: '700' },
-});
+}));

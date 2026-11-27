@@ -191,7 +191,11 @@ export default function WalletScreen() {
       <View style={{ gap: space.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <SectionTitle>Savings goals</SectionTitle>
-          <Button label="Add goal" variant="ghost" small onPress={() => router.push('/goal-new')} />
+          {goals.length > 0 ? (
+            <Button label="See all" variant="ghost" small onPress={() => router.push('/goals')} />
+          ) : (
+            <Button label="Add goal" variant="ghost" small onPress={() => router.push('/goal-new')} />
+          )}
         </View>
         {goals.length === 0 ? (
           <Card style={{ padding: space.lg }}>

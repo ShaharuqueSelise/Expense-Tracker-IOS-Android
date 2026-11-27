@@ -1,12 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import type { PropsWithChildren, ReactNode } from 'react';
 import {
-  KeyboardAvoidingView,
+  type ComponentRef,
+  type PropsWithChildren,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
@@ -16,7 +22,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, radius, space } from '@/theme';
+import { RevealContext, useKeyboardTop, useRevealFocused } from '@/keyboard';
+import { Appear, GrowingBar } from '@/motion';
+import { colors, radius, space, themedStyles } from '@/theme';
 
 /** Full-screen container: safe area, ground colour, optional scroll and footer. */
 export function Screen({
@@ -25,10 +33,66 @@ export function Screen({
   scroll = true,
   edges = ['top', 'bottom'],
 }: PropsWithChildren<{ footer?: ReactNode; scroll?: boolean; edges?: ('top' | 'bottom')[] }>) {
+  const keyboardTop = useKeyboardTop();
+  const frameRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const bodyRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollOffset = useRef(0);
+  // How far the keyboard overlaps this screen; the screen shrinks by this much.
+  const [overlap, setOverlap] = useState(0);
+
+  useEffect(() => {
+    if (keyboardTop === null) {
+      setOverlap(0);
+      return;
+    }
+    // The frame's own size does not change when its padding does, so this
+    // measures the screen as it is without the keyboard.
+    frameRef.current?.measureInWindow((_x, y, _w, height) => {
+      setOverlap(Math.max(0, y + height - keyboardTop));
+    });
+  }, [keyboardTop]);
+
+  /** Scroll so the field being typed in, and the hint under it, sit above the keyboard. */
+  const reveal = useCallback(() => {
+    // Browsers scroll a focused field into view themselves, and their version
+    // of this toolkit has no way to ask which field is focused.
+    if (Platform.OS === 'web') return;
+    const input = TextInput.State.currentlyFocusedInput();
+    const scroller = scrollRef.current;
+    const body = bodyRef.current;
+    if (!input || !scroller || !body) return;
+    body.measureInWindow((_bx, bodyTop, _bw, bodyHeight) => {
+      input.measureInWindow((_x, top, _w, height) => {
+        const visibleTop = bodyTop + 12;
+        // Room below the field for its hint or error line.
+        const visibleBottom = bodyTop + bodyHeight - 56;
+        if (top + height > visibleBottom) {
+          scroller.scrollTo({ y: scrollOffset.current + (top + height - visibleBottom), animated: true });
+        } else if (top < visibleTop) {
+          scroller.scrollTo({ y: Math.max(0, scrollOffset.current - (visibleTop - top)), animated: true });
+        }
+      });
+    });
+  }, []);
+
+  // Once the screen has shrunk above the keyboard, bring the focused field into view.
+  useEffect(() => {
+    if (overlap === 0) return;
+    const timer = setTimeout(reveal, 60);
+    return () => clearTimeout(timer);
+  }, [overlap, reveal]);
+
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={styles.scrollBody}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      scrollEventThrottle={32}
+      onScroll={(event) => {
+        scrollOffset.current = event.nativeEvent.contentOffset.y;
+      }}
       showsVerticalScrollIndicator={false}>
       {children}
     </ScrollView>
@@ -37,12 +101,15 @@ export function Screen({
   );
   return (
     <SafeAreaView style={styles.screen} edges={edges}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.flex}>{body}</View>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </KeyboardAvoidingView>
+      {/* The footer stays in view above the keyboard, so the main button is always reachable. */}
+      <View ref={frameRef} collapsable={false} style={[styles.flex, { paddingBottom: overlap }]}>
+        <RevealContext.Provider value={reveal}>
+          <View ref={bodyRef} collapsable={false} style={styles.flex}>
+            {body}
+          </View>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </RevealContext.Provider>
+      </View>
     </SafeAreaView>
   );
 }
@@ -95,8 +162,12 @@ export function Amount({ style, ...rest }: TextProps) {
   return <Text style={[styles.amount, style]} {...rest} />;
 }
 
-export function Card({ style, ...rest }: ViewProps) {
-  return <View style={[styles.card, style]} {...rest} />;
+/**
+ * A surface that fades and rises into place when it first appears. Pass
+ * `delay` (milliseconds) to stagger a group of cards.
+ */
+export function Card({ style, delay, ...rest }: ViewProps & { delay?: number }) {
+  return <Appear delay={delay} style={[styles.card, style]} {...rest} />;
 }
 
 export function Note({ children }: PropsWithChildren) {
@@ -135,14 +206,16 @@ export function Button({
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'danger' && styles.buttonSecondary,
         (pressed || disabled) && styles.dim,
+        // A slight squeeze so a tap feels acknowledged.
+        pressed && !disabled && styles.pressed,
       ]}>
       <Text
         style={[
           styles.buttonLabel,
           small && styles.buttonLabelSmall,
           variant === 'primary' && { color: colors.white },
-          variant === 'secondary' && { color: colors.primaryDark },
-          variant === 'ghost' && { color: colors.primary },
+          variant === 'secondary' && { color: colors.onTint },
+          variant === 'ghost' && { color: colors.link },
           variant === 'danger' && { color: colors.warnInk },
         ]}>
         {label}
@@ -157,14 +230,32 @@ export function Field({
   error,
   ...input
 }: TextInputProps & { label: string; hint?: string; error?: string | null }) {
+  const reveal = useRevealFocused();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
-        style={[styles.input, error ? { borderColor: colors.warn } : null]}
         {...input}
+        style={[
+          styles.input,
+          // A clear outline shows which field the keyboard is typing into.
+          focused && styles.inputFocused,
+          error ? { borderColor: colors.warn } : null,
+        ]}
+        onFocus={(event) => {
+          setFocused(true);
+          // Moving between fields with the keyboard already open fires no
+          // keyboard event, so the field asks to be scrolled into view itself.
+          setTimeout(reveal, 80);
+          input.onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          input.onBlur?.(event);
+        }}
       />
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Muted>{hint}</Muted> : null}
     </View>
@@ -250,14 +341,15 @@ export function ProgressBar({ ratio, over }: { ratio: number; over?: boolean }) 
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
       style={styles.track}>
-      <View
-        style={[styles.fill, { width: `${pct}%`, backgroundColor: over ? colors.warn : colors.primary }]}
+      <GrowingBar
+        ratio={pct / 100}
+        style={[styles.fill, { backgroundColor: over ? colors.warn : colors.link }]}
       />
     </View>
   );
 }
 
-export const styles = StyleSheet.create({
+export const styles = themedStyles(() => ({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.ground },
   scrollBody: { padding: space.xl, gap: space.lg, flexGrow: 1 },
@@ -288,10 +380,11 @@ export const styles = StyleSheet.create({
   },
   buttonSmall: { minHeight: 44, borderRadius: radius.sm, paddingHorizontal: 14 },
   buttonPrimary: { backgroundColor: colors.primary },
-  buttonSecondary: { borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.surface },
+  buttonSecondary: { borderWidth: 1.5, borderColor: colors.link, backgroundColor: colors.surface },
   buttonLabel: { fontSize: 16, fontWeight: '700' },
   buttonLabelSmall: { fontSize: 14 },
   dim: { opacity: 0.55 },
+  pressed: { transform: [{ scale: 0.98 }] },
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '600', color: colors.ink },
   input: {
@@ -304,6 +397,7 @@ export const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.ink,
   },
+  inputFocused: { borderColor: colors.link, borderWidth: 1.5 },
   error: { fontSize: 13, color: colors.warnInk, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
@@ -315,9 +409,9 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     justifyContent: 'center',
   },
-  chipOn: { borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  chipOn: { borderWidth: 1.5, borderColor: colors.link, backgroundColor: colors.primaryTint },
   chipLabel: { fontSize: 14, fontWeight: '500', color: colors.ink },
-  chipLabelOn: { fontWeight: '700', color: colors.primaryDark },
+  chipLabelOn: { fontWeight: '700', color: colors.onTint },
   row: {
     minHeight: 56,
     paddingHorizontal: space.lg,
@@ -330,4 +424,4 @@ export const styles = StyleSheet.create({
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
-});
+}));

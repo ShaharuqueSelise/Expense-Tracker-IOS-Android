@@ -2,13 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { addMonths, monthOf, reportTotals } from '@lifepocket/financial-engine';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, Text, View } from 'react-native';
 
 import { deliverCsv } from '@/export-file';
 import { buildCsv } from '@/export-rows';
 import { monthLabel } from '@/format';
 import { useLedger } from '@/state/ledger';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, themedStyles } from '@/theme';
 import { Amount, Button, Card, Muted, Screen, SectionTitle, Title } from '@/ui';
 
 function monthRange(month: string): [string, string] {
@@ -162,7 +162,7 @@ export default function InsightsScreen() {
   );
 }
 
-const local = StyleSheet.create({
+const local = themedStyles(() => ({
   monthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthButton: {
     width: 44,
@@ -178,7 +178,7 @@ const local = StyleSheet.create({
   tile: { flex: 1, padding: space.lg, gap: 4 },
   tileAmount: { fontSize: 22 },
   barTrack: { height: 10, borderRadius: 5, backgroundColor: colors.line, overflow: 'hidden' },
-  bar: { height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  bar: { height: 10, borderRadius: 5, backgroundColor: colors.link },
   simulator: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -187,4 +187,4 @@ const local = StyleSheet.create({
     borderRadius: radius.lg,
     backgroundColor: colors.primaryDark,
   },
-});
+}));

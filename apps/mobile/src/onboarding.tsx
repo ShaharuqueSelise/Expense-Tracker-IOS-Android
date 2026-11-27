@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { addDays, parseToMinor, todayIn } from '@lifepocket/financial-engine';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import * as repo from '@/db/repo';
 import { DateField } from '@/date-field';
 import { dateError } from '@/format';
 import { useLedgerContext } from '@/state/ledger';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, space, themedStyles } from '@/theme';
 import { Body, Button, Card, Chips, Field, Muted, Screen, Title } from '@/ui';
 
 const CURRENCIES = [
@@ -179,7 +179,7 @@ function Setup({ onBack }: { onBack: () => void }) {
   );
 }
 
-const welcome = StyleSheet.create({
+const welcome = themedStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.primaryDark, paddingHorizontal: space.xxl, paddingVertical: space.xxl },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   mark: { width: 40, height: 40 },
@@ -198,4 +198,4 @@ const welcome = StyleSheet.create({
     paddingVertical: space.lg,
   },
   small: { color: colors.onPrimaryMuted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
-});
+}));

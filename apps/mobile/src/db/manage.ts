@@ -142,3 +142,24 @@ export async function archiveCategory(db: SQLiteDatabase, id: string): Promise<v
     await db.runAsync('DELETE FROM budgets WHERE category_id = ?', id);
   });
 }
+
+// ---------- savings goals ----------
+
+/** Change a goal's name, target or deadline. What is already reserved stays reserved. */
+export async function updateGoal(
+  db: SQLiteDatabase,
+  id: string,
+  changes: { name: string; targetMinor: number; targetDate: LocalDate | null },
+): Promise<void> {
+  assertPositiveMinor(changes.targetMinor, 'target');
+  const result = await db.runAsync(
+    `UPDATE savings_goals SET name = ?, target_minor = ?, target_date = ?, updated_at = ?, version = version + 1
+      WHERE id = ? AND deleted_at IS NULL`,
+    changes.name.trim(),
+    changes.targetMinor,
+    changes.targetDate,
+    now(),
+    id,
+  );
+  if (result.changes === 0) throw new Error('This goal no longer exists.');
+}
