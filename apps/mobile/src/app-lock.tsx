@@ -3,6 +3,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 
+import { AnimatedLogo, BrandBackdrop } from '@/brand';
 import { colors, radius, space, themedStyles } from '@/theme';
 
 /** App lock exists on phones; the web build uses app-lock.web.tsx. */
@@ -87,17 +88,31 @@ export function AppLock({ enabled, children }: PropsWithChildren<{ enabled: bool
       </View>
       {hidden ? (
         <View style={styles.cover} accessibilityViewIsModal>
-          <View style={styles.mark}>
-            <Ionicons name="lock-closed" size={26} color={colors.primaryDark} />
-          </View>
-          <Text accessibilityRole="header" style={styles.title}>
-            LifePocket is locked
-          </Text>
-          {locked ? (
-            <Pressable accessibilityRole="button" onPress={() => void unlock()} style={styles.button}>
-              <Text style={styles.buttonLabel}>Unlock</Text>
-            </Pressable>
-          ) : null}
+          <BrandBackdrop>
+            <AnimatedLogo
+              badge={locked ? <Ionicons name="lock-closed" size={20} color={colors.primaryDark} /> : undefined}
+            />
+            {locked ? (
+              <>
+                <Text accessibilityRole="header" style={styles.title}>
+                  LifePocket is locked
+                </Text>
+                <Text style={styles.subtitle}>Use your fingerprint, face or phone PIN to open your records.</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void unlock()}
+                  style={({ pressed }) => [styles.button, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}>
+                  <Ionicons name="finger-print" size={22} color={colors.primaryDark} />
+                  <Text style={styles.buttonLabel}>Unlock</Text>
+                </Pressable>
+              </>
+            ) : (
+              // Only covering the screen while the app is not in front: no prompt needed.
+              <Text accessibilityRole="header" style={styles.title}>
+                LifePocket
+              </Text>
+            )}
+          </BrandBackdrop>
         </View>
       ) : null}
     </View>
@@ -106,34 +121,26 @@ export function AppLock({ enabled, children }: PropsWithChildren<{ enabled: bool
 
 const styles = themedStyles(() => ({
   fill: { flex: 1 },
-  cover: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.lg,
-    padding: space.xxl,
+  // Covers the whole app; the branded backdrop inside fills it.
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  title: { color: colors.white, fontSize: 24, fontWeight: '700', marginTop: space.sm, textAlign: 'center' },
+  subtitle: {
+    color: colors.onPrimaryMuted,
+    fontSize: 15,
+    lineHeight: 21,
+    textAlign: 'center',
+    maxWidth: 280,
   },
-  mark: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { color: colors.white, fontSize: 20, fontWeight: '700' },
   button: {
+    marginTop: space.xl,
     minHeight: 54,
-    minWidth: 200,
+    minWidth: 220,
     borderRadius: radius.lg,
     backgroundColor: colors.white,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: space.sm,
     paddingHorizontal: space.xxl,
   },
   buttonLabel: { color: colors.primaryDark, fontSize: 16, fontWeight: '700' },

@@ -7,6 +7,7 @@ import { Alert, Platform, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppLock } from '@/app-lock';
+import { StartingScreen } from '@/brand';
 import { forgetDatabaseKey } from '@/db/encryption';
 import { DATABASE_NAME, migrate } from '@/db/schema';
 import { Onboarding } from '@/onboarding';
@@ -120,11 +121,7 @@ function Gate() {
   }, [ledger]);
 
   if (ledger === undefined) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.primaryDark, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: colors.white, fontSize: 20, fontWeight: '700' }}>LifePocket</Text>
-      </View>
-    );
+    return <StartingScreen />;
   }
   // Colours are read while rendering, so the appearance is set before any
   // screen below renders. Before setup there are no settings yet: use the default.
