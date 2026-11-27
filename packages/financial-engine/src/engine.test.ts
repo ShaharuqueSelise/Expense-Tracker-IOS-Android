@@ -12,13 +12,17 @@ import {
   computeBalances,
   csvCell,
   daysInclusive,
+  deadlineAfterMonths,
   formatMinor,
   minorToDecimal,
+  monthsInclusive,
+  monthsToReach,
   occurrenceDates,
   outstandingMinor,
   parseToMinor,
   reportTotals,
   reserveShortfallMinor,
+  savingsPlan,
   scenarioDates,
   simulate,
   todayIn,
@@ -246,6 +250,97 @@ describe('Repeating bills (BR10)', () => {
     ]);
     expect(occurrenceDates('2026-01-01', 'weekly', '2026-01-01', '2030-01-01', 3)).toHaveLength(3);
     expect(occurrenceDates('2026-12-10', 'monthly', '2026-11-01', '2026-12-01')).toEqual([]);
+  });
+});
+
+describe('Savings plan', () => {
+  const phone = { targetMinor: tk(30000), targetDate: '2027-04-30', startedOn: '2026-11-27', roundToMinor: 100 };
+
+  it('asks for one payment per calendar month, this month through the deadline month', () => {
+    const plan = savingsPlan({ ...phone, reservedMinor: 0, today: '2026-11-27' });
+    expect(plan).toMatchObject({ months: 6, perMonthMinor: tk(5000), thisMonthDone: false });
+    expect(plan?.schedule.map((m) => m.month)).toEqual([
+      '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04',
+    ]);
+    expect(plan?.schedule.at(-1)?.totalMinor).toBe(tk(30000));
+  });
+
+  it('reads the same early and late in a month', () => {
+    const early = savingsPlan({ ...phone, startedOn: '2026-11-03', reservedMinor: 0, today: '2026-11-03' });
+    const late = savingsPlan({ ...phone, reservedMinor: 0, today: '2026-11-27' });
+    expect(early?.months).toBe(late?.months);
+    expect(early?.perMonthMinor).toBe(late?.perMonthMinor);
+  });
+
+  it('marks this month done once its amount is reserved, and keeps the pace for the rest', () => {
+    const plan = savingsPlan({ ...phone, reservedMinor: tk(5000), today: '2026-11-28' });
+    expect(plan).toMatchObject({ thisMonthDone: true, months: 5, perMonthMinor: tk(5000) });
+    expect(plan?.schedule[0]).toEqual({ month: '2026-12', amountMinor: tk(5000), totalMinor: tk(10000) });
+    expect(plan?.schedule.at(-1)?.totalMinor).toBe(tk(30000));
+  });
+
+  it('asks again when the next month arrives', () => {
+    const plan = savingsPlan({ ...phone, reservedMinor: tk(5000), today: '2026-12-02' });
+    expect(plan).toMatchObject({ thisMonthDone: false, months: 5, perMonthMinor: tk(5000) });
+    expect(plan?.schedule[0]?.month).toBe('2026-12');
+  });
+
+  it('spreads a missed month over the months that are left', () => {
+    // Nothing saved in November or December: 30,000 over January to April.
+    const plan = savingsPlan({ ...phone, reservedMinor: 0, today: '2027-01-10' });
+    expect(plan).toMatchObject({ thisMonthDone: false, months: 4, perMonthMinor: tk(7500) });
+  });
+
+  it('lowers later payments for someone who saved ahead', () => {
+    const plan = savingsPlan({ ...phone, reservedMinor: tk(12000), today: '2026-11-28' });
+    expect(plan).toMatchObject({ thisMonthDone: true, months: 5, perMonthMinor: tk(3600) });
+  });
+
+  it('still asks in the final month until the target is met', () => {
+    const plan = savingsPlan({ ...phone, reservedMinor: tk(28000), today: '2027-04-10' });
+    expect(plan).toMatchObject({ thisMonthDone: false, months: 1, perMonthMinor: tk(2000) });
+  });
+
+  it('rounds up to whole currency units and lets the last month take the rest', () => {
+    const plan = savingsPlan({
+      targetMinor: tk(30000),
+      reservedMinor: 0,
+      today: '2026-11-27',
+      targetDate: '2027-05-27',
+      roundToMinor: 100,
+    });
+    expect(plan?.months).toBe(7);
+    // 30,000 / 7 = 4,285.71..., rounded up to a whole taka.
+    expect(plan?.perMonthMinor).toBe(tk(4286));
+    expect(plan?.schedule.at(-1)).toMatchObject({ amountMinor: tk(4284), totalMinor: tk(30000) });
+    expect((plan?.perWeekMinor ?? 1) % 100).toBe(0);
+  });
+
+  it('adds up exactly without rounding too', () => {
+    const plan = savingsPlan({ targetMinor: 1000, reservedMinor: 0, today: '2026-11-01', targetDate: '2027-01-15' });
+    expect(plan?.schedule.map((m) => m.amountMinor)).toEqual([334, 334, 332]);
+  });
+
+  it('handles a date this month, a past date and a goal already reached', () => {
+    const soon = savingsPlan({ targetMinor: tk(700), reservedMinor: 0, today: '2026-11-24', targetDate: '2026-11-30' });
+    expect(soon).toMatchObject({ months: 1, perMonthMinor: tk(700), perWeekMinor: tk(700), perDayMinor: tk(100) });
+    expect(savingsPlan({ targetMinor: tk(700), reservedMinor: 0, today: '2026-11-24', targetDate: '2026-11-23' })).toBeNull();
+    const done = savingsPlan({ targetMinor: tk(500), reservedMinor: tk(500), today: '2026-11-27', targetDate: '2027-03-01' });
+    expect(done).toMatchObject({ remainingMinor: 0, perMonthMinor: 0, thisMonthDone: false });
+  });
+
+  it('turns "N months" into the last day of the Nth calendar month', () => {
+    expect(deadlineAfterMonths('2026-11-27', 6)).toBe('2027-04-30');
+    expect(deadlineAfterMonths('2026-11-03', 3)).toBe('2027-01-31');
+    expect(deadlineAfterMonths('2026-11-27', 1)).toBe('2026-11-30');
+    expect(monthsInclusive('2026-11-27', deadlineAfterMonths('2026-11-27', 12))).toBe(12);
+  });
+
+  it('works out when a fixed monthly amount reaches the goal', () => {
+    expect(monthsToReach({ targetMinor: tk(20000), reservedMinor: tk(2000), perMonthMinor: tk(3000), today: '2026-11-27' })).toEqual({
+      months: 6,
+      finishMonth: '2027-04',
+    });
   });
 });
 

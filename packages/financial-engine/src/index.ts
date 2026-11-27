@@ -6,4 +6,5 @@ export * from './ledger';
 export * from './money';
 export * from './recurrence';
 export * from './reserves';
+export * from './savings-plan';
 export * from './simulate';

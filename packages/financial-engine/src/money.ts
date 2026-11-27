@@ -32,6 +32,11 @@ export function currencyExponent(currency: string): number {
   return EXPONENTS[currency] ?? 2;
 }
 
+/** One whole unit of a currency in minor units: 100 for taka, 1 for yen. */
+export function wholeUnit(currency: string): number {
+  return 10 ** currencyExponent(currency);
+}
+
 export function currencySymbol(currency: string): string {
   return SYMBOLS[currency] ?? `${currency} `;
 }
